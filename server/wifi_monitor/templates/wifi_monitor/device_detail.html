@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ device.hostname }} - Wi-Fi History</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background: #f5f5f5;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #222;
+            color: white;
+            text-align: left;
+        }
+
+        a {
+            color: #2563eb;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .good {
+            color: green;
+            font-weight: bold;
+        }
+
+        .medium {
+            color: orange;
+            font-weight: bold;
+        }
+
+        .bad {
+            color: red;
+            font-weight: bold;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+        }
+
+        .summary-item {
+            background: #f3f4f6;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .summary-item p {
+            margin: 0 0 8px 0;
+            color: #555;
+        }
+
+        .summary-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        canvas {
+            max-height: 350px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>{{ device.hostname }} - Wi-Fi History</h1>
+
+    <p>
+        <a href="/">← Back to dashboard</a>
+    </p>
+
+    <div class="card">
+        <h2>Device Information</h2>
+        <p><strong>Hostname:</strong> {{ device.hostname }}</p>
+        <p><strong>Last seen:</strong> {{ device.last_seen }}</p>
+    </div>
+
+    <div class="card">
+        <h2>Signal Summary</h2>
+
+        <div class="summary-grid">
+            <div class="summary-item">
+                <p>Latest</p>
+                <div class="summary-value">
+                    {% if latest_signal is not None %}
+                        {{ latest_signal }}%
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="summary-item">
+                <p>Average</p>
+                <div class="summary-value">
+                    {% if average_signal is not None %}
+                        {{ average_signal }}%
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="summary-item">
+                <p>Minimum</p>
+                <div class="summary-value">
+                    {% if min_signal is not None %}
+                        {{ min_signal }}%
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="summary-item">
+                <p>Maximum</p>
+                <div class="summary-value">
+                    {% if max_signal is not None %}
+                        {{ max_signal }}%
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="summary-item">
+                <p>Measurements</p>
+                <div class="summary-value">{{ measurement_count }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Signal Strength Over Time</h2>
+        <canvas id="signalChart"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>Last 20 Wi-Fi Measurements</h2>
+
+        <table>
+            <tr>
+                <th>Time</th>
+                <th>SSID</th>
+                <th>Signal</th>
+                <th>State</th>
+                <th>Radio Type</th>
+                <th>Channel</th>
+                <th>Receive Rate</th>
+                <th>Transmit Rate</th>
+                <th>Authentication</th>
+            </tr>
+
+            {% for snapshot in snapshots %}
+            <tr>
+                <td>{{ snapshot.created_at }}</td>
+                <td>{{ snapshot.ssid }}</td>
+
+                <td>
+                    {% if snapshot.signal >= 70 %}
+                        <span class="good">{{ snapshot.signal }}%</span>
+                    {% elif snapshot.signal >= 40 %}
+                        <span class="medium">{{ snapshot.signal }}%</span>
+                    {% else %}
+                        <span class="bad">{{ snapshot.signal }}%</span>
+                    {% endif %}
+                </td>
+
+                <td>{{ snapshot.state }}</td>
+                <td>{{ snapshot.radio_type }}</td>
+                <td>{{ snapshot.channel }}</td>
+                <td>{{ snapshot.receive_rate }} Mbps</td>
+                <td>{{ snapshot.transmit_rate }} Mbps</td>
+                <td>{{ snapshot.authentication }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9">No measurements available.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        const labels = JSON.parse('{{ chart_labels_json|escapejs }}');
+        const signalData = JSON.parse('{{ chart_signals_json|escapejs }}');
+
+        const ctx = document.getElementById('signalChart');
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Wi-Fi Signal (%)',
+                    data: signalData,
+                    tension: 0.3,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
